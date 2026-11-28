@@ -2224,9 +2224,18 @@ document.addEventListener('DOMContentLoaded', async function() {
     if (manifest && Array.isArray(manifest.cohorts) && manifest.cohorts.length > 0) {
       DATA_MODE = 'sharded';
       DATA_MANIFEST = manifest;
-      if (manifest.generated_at) {
-        DATA_CACHE_BUST = String(manifest.generated_at).replace(/[^0-9A-Za-z]/g, '').slice(0, 14) || DATA_CACHE_BUST;
-        if (lblSync) lblSync.textContent = `Updated: ${String(manifest.generated_at).slice(0, 10)}`;
+      let syncLabel = manifest.data_synced_at ? String(manifest.data_synced_at) : '';
+      if (!syncLabel && Array.isArray(manifest.sync_log) && manifest.sync_log.length > 0) {
+        const tsVals = manifest.sync_log
+          .filter(r => Array.isArray(r) && r.length >= 8 && r[7])
+          .map(r => String(r[7]))
+          .sort();
+        if (tsVals.length > 0) syncLabel = tsVals[tsVals.length - 1];
+      }
+      if (!syncLabel && manifest.generated_at) syncLabel = String(manifest.generated_at);
+      if (syncLabel) {
+        DATA_CACHE_BUST = String(manifest.generated_at || syncLabel).replace(/[^0-9A-Za-z]/g, '').slice(0, 14) || DATA_CACHE_BUST;
+        if (lblSync) lblSync.textContent = `Updated: ${syncLabel.slice(0, 10)}`;
       }
       const initialYr = populateCohortDropdowns(manifest.cohorts);
       await ensureCohortLoaded(initialYr);
