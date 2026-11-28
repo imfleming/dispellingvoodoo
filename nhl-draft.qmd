@@ -1173,10 +1173,10 @@ function updateDraftBoard() {
     } else if (sortMode === 'risers_30d') {
       df.sort((a, b) => (Number(b.pick_delta) || 0) - (Number(a.pick_delta) || 0) || (Number(a.expected_pick) || 999) - (Number(b.expected_pick) || 999));
     } else {
-      df.sort((a, b) => (Number(a.expected_pick) || 999) - (Number(b.expected_pick) || 999) || (Number(b.draft_equity_score) || 0) - (Number(a.draft_equity_score) || 0));
+      df.sort((a, b) => (Number(a.expected_pick) || 999) - (Number(b.expected_pick) || 999) || (Number(b.draft_equity_score) || 0) - (Number(a.draft_equity_score) || 0) || (Number(b.p_drafted) || 0) - (Number(a.p_drafted) || 0) || (Number(b.proj_7yr_ewar) || 0) - (Number(a.proj_7yr_ewar) || 0) || (Number(b.trajectory_ppg ?? b.trajectory_gsax_rate) || 0) - (Number(a.trajectory_ppg ?? a.trajectory_gsax_rate) || 0));
     }
   } else {
-    df.sort((a, b) => (Number(a.expected_pick) || 999) - (Number(b.expected_pick) || 999) || (Number(b.draft_equity_score) || 0) - (Number(a.draft_equity_score) || 0));
+    df.sort((a, b) => (Number(a.expected_pick) || 999) - (Number(b.expected_pick) || 999) || (Number(b.draft_equity_score) || 0) - (Number(a.draft_equity_score) || 0) || (Number(b.p_drafted) || 0) - (Number(a.p_drafted) || 0) || (Number(b.proj_7yr_ewar) || 0) - (Number(a.proj_7yr_ewar) || 0) || (Number(b.trajectory_gsax_rate ?? b.trajectory_ppg) || 0) - (Number(a.trajectory_gsax_rate ?? a.trajectory_ppg) || 0));
   }
   syncUrlState('board');
 
