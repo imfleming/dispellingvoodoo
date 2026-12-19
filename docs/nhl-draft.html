@@ -574,6 +574,10 @@ ul.task-list li input[type="checkbox"] {
       </div>
 
       <hr style="border-color:#E2E8F0; margin: 1rem 0;">
+      <h5 class="anchored">Share &amp; Export Board</h5>
+      <p>Download 16:9 social graphics (X / Bluesky) or export CSV.</p>
+      <button id="btn_download_board_png" class="chl-btn chl-btn-primary" onclick="downloadDraftBoardPng()" style="margin-bottom: 0.45rem;">Download Draft Board (PNG)</button>
+      <button id="btn_download_pos_png" class="chl-btn" onclick="downloadPositionalBoardPng()" style="background-color:#334155; margin-bottom: 0.45rem;">Download Top 15 by Position (PNG)</button>
       <button class="chl-btn" onclick="exportDraftBoardCsv()">Export Draft Board (CSV)</button>
     </div>
 
@@ -679,9 +683,11 @@ ul.task-list li input[type="checkbox"] {
   </div>
 </div>
 
+<script src="assets/js/draft_board_card.js"></script>
 <script>
 let ALL_PROSPECTS = [];
 let MAX_COHORT_YEAR = 2027;
+let BOARD_LAST_SYNC_DATE = '';
 let HIST_COMP_CACHE = null;
 let CURRENT_BOARD_ROWS = [];
 let CURRENT_DOSSIER_POOL = [];
@@ -1669,6 +1675,123 @@ function exportDraftBoardCsv() {
   link.click();
 }
 
+function downloadDraftBoardPng() {
+  if (!CURRENT_BOARD_ROWS || CURRENT_BOARD_ROWS.length === 0) return;
+  if (!window.DV_DRAFT_BOARD_CARD) {
+    console.error('DV_DRAFT_BOARD_CARD module is not loaded.');
+    return;
+  }
+
+  const cohortYr  = parseInt(document.getElementById('board_cohort').value, 10) || MAX_COHORT_YEAR;
+  const role      = getRadioVal('board_role');
+  const sortMode  = document.getElementById('board_sort_mode').value || 'market_pick';
+  const league    = document.getElementById('board_league').value || 'ALL';
+  const posFilter = document.getElementById('board_pos').value || 'ALL';
+  const minEq     = parseFloat(document.getElementById('board_min_equity').value) || 0;
+  const meta = {
+    year: cohortYr,
+    role: role,
+    sortMode: sortMode,
+    league: league,
+    pos: posFilter,
+    minEquity: minEq,
+    totalPoolCount: CURRENT_BOARD_ROWS.length,
+    displayCount: Math.min(CURRENT_BOARD_ROWS.length, 32),
+    updatedAt: BOARD_LAST_SYNC_DATE
+  };
+
+  const svgStr = window.DV_DRAFT_BOARD_CARD.buildDraftBoardCardSvg(CURRENT_BOARD_ROWS, meta);
+  const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(svgBlob);
+  const btn = document.getElementById('btn_download_board_png');
+
+  const img = new Image();
+  img.onload = function() {
+    const canvas = document.createElement('canvas');
+    canvas.width  = 3200;
+    canvas.height = 1800;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    URL.revokeObjectURL(url);
+
+    const link = document.createElement('a');
+    link.download = window.DV_DRAFT_BOARD_CARD.buildBoardExportFilename(meta);
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+
+    if (btn) {
+      const orig = btn.textContent;
+      btn.textContent = `✓ Saved Top ${meta.displayCount} PNG!`;
+      btn.style.backgroundColor = '#059669';
+      setTimeout(() => { btn.textContent = orig; btn.style.backgroundColor = ''; }, 2000);
+    }
+  };
+  img.onerror = function() {
+    URL.revokeObjectURL(url);
+    console.error('Failed to rasterize draft board SVG to PNG.');
+  };
+  img.src = url;
+}
+
+function downloadPositionalBoardPng() {
+  if (!ALL_PROSPECTS || ALL_PROSPECTS.length === 0) return;
+  if (!window.DV_DRAFT_BOARD_CARD) {
+    console.error('DV_DRAFT_BOARD_CARD module is not loaded.');
+    return;
+  }
+
+  const cohortYr = parseInt(document.getElementById('board_cohort').value, 10) || MAX_COHORT_YEAR;
+  const league   = document.getElementById('board_league').value || 'ALL';
+  const groups   = window.DV_DRAFT_BOARD_CARD.buildPositionalTopLists(ALL_PROSPECTS, {
+    year: cohortYr,
+    league: league,
+    limit: 15
+  });
+  if (groups.forwards.length + groups.defensemen.length + groups.goaltenders.length === 0) return;
+
+  const meta = {
+    year: cohortYr,
+    league: league,
+    limit: groups.limit,
+    updatedAt: BOARD_LAST_SYNC_DATE
+  };
+  const svgStr = window.DV_DRAFT_BOARD_CARD.buildPositionalEwarCardSvg(groups, meta);
+  const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(svgBlob);
+  const btn = document.getElementById('btn_download_pos_png');
+
+  const img = new Image();
+  img.onload = function() {
+    const canvas = document.createElement('canvas');
+    canvas.width  = 3200;
+    canvas.height = 1800;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    URL.revokeObjectURL(url);
+
+    const link = document.createElement('a');
+    link.download = window.DV_DRAFT_BOARD_CARD.buildPositionalExportFilename(meta);
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+
+    if (btn) {
+      const orig = btn.textContent;
+      btn.textContent = `✓ Saved Top 15 by Position!`;
+      btn.style.backgroundColor = '#059669';
+      setTimeout(() => { btn.textContent = orig; btn.style.backgroundColor = '#334155'; }, 2000);
+    }
+  };
+  img.onerror = function() {
+    URL.revokeObjectURL(url);
+    console.error('Failed to rasterize positional draft board SVG to PNG.');
+  };
+  img.src = url;
+}
+
 // ============================================================================
 // TAB 2: PROSPECT DOSSIER (EXACT 16:9 VECTOR PORT OF viz_career_pathway.R)
 // ============================================================================
@@ -2234,8 +2357,9 @@ document.addEventListener('DOMContentLoaded', async function() {
       }
       if (!syncLabel && manifest.generated_at) syncLabel = String(manifest.generated_at);
       if (syncLabel) {
+        BOARD_LAST_SYNC_DATE = syncLabel.slice(0, 10);
         DATA_CACHE_BUST = String(manifest.generated_at || syncLabel).replace(/[^0-9A-Za-z]/g, '').slice(0, 14) || DATA_CACHE_BUST;
-        if (lblSync) lblSync.textContent = `Updated: ${syncLabel.slice(0, 10)}`;
+        if (lblSync) lblSync.textContent = `Updated: ${BOARD_LAST_SYNC_DATE}`;
       }
       const initialYr = populateCohortDropdowns(manifest.cohorts);
       await ensureCohortLoaded(initialYr);
@@ -2258,7 +2382,8 @@ document.addEventListener('DOMContentLoaded', async function() {
     DATA_MODE = 'legacy';
     ALL_PROSPECTS = unpackRows(data);
     if (lblSync && !Array.isArray(data) && data.generated_at) {
-      lblSync.textContent = `Updated: ${String(data.generated_at).slice(0, 10)}`;
+      BOARD_LAST_SYNC_DATE = String(data.generated_at).slice(0, 10);
+      lblSync.textContent = `Updated: ${BOARD_LAST_SYNC_DATE}`;
     }
     let maxYr = 2027;
     ALL_PROSPECTS.forEach(d => {

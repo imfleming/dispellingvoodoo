@@ -9,3 +9,4 @@ _raw_html/
 _unpacked_embeds/
 
 assets/data/draft_projections*.json
+output/
